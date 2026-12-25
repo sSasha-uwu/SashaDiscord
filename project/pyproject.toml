@@ -3,5 +3,17 @@ name = "DiscordBots"
 version = "1.0.0"
 description = "DiscordBots"
 readme = "README.md"
-requires-python = "==3.13.*"
+requires-python = ">=3.13"
 dependencies = ["discord.py", "audioop-lts", "movielite", "pillow", "opencv-python", "numpy"]
+
+[tool.pyright]
+extraPaths = [".."]
+strictListInference = true
+strictDictionaryInference = true
+strictSetInference = true
+analyzeUnannotatedFunctions = true
+strictParameterNoneValue = true
+deprecateTypingAliases = true
+disableBytesTypePromotions = true
+strictGenericNarrowing = true
+typeCheckingMode = "strict"

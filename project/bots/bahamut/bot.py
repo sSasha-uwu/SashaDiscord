@@ -3,12 +3,17 @@ from typing import Any, override
 
 import discord
 from discord.ext import commands
-
-from project.common import BAHAMUT_API_KEY, BAHAMUT_COMMANDS, BAHAMUT_ERROR_MESSAGE, BAHAMUT_YAP_MESSAGE
+from project.common import (
+    BAHAMUT_API_KEY,
+    BAHAMUT_COMMANDS,
+    BAHAMUT_ERROR_MESSAGE,
+    BAHAMUT_YAP_MESSAGE,
+)
 
 
 class BahamutBot(commands.Bot):
     is_yapping: bool = False
+    is_chinese: bool = True
     emotes: dict[str, str]
     yap_start: float
     yap_end: float
@@ -22,7 +27,12 @@ class BahamutBot(commands.Bot):
         self.emotes = {emote.name: str(emote) for emote in self.emojis if "hamut" in emote.name}
         print(f"Loaded {len(self.emotes)} emotes across {len(self.guilds)} guilds")
 
-    async def on_guild_emojis_update(self, _guild: discord.Guild, _before: list[discord.Emoji], _after: list[discord.Emoji]) -> None:
+    async def on_guild_emojis_update(
+        self,
+        _guild: discord.Guild,
+        _before: list[discord.Emoji],
+        _after: list[discord.Emoji],
+    ) -> None:
         self.emotes = {emote.name: str(emote) for emote in self.emojis if "hamut" in emote.name}
         print(f"Updated emotes across {len(self.guilds)} guilds")
 

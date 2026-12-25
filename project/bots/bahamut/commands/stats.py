@@ -1,7 +1,6 @@
 import operator
 
 from discord.ext import commands
-
 from project.bots.bahamut.bot import BahamutBot
 from project.common import get_emote_log
 

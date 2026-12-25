@@ -3,8 +3,12 @@ from typing import Any, override
 
 import discord
 from discord.ext import commands
-
-from project.common import TITAN_API_KEY, TITAN_COMMANDS, TITAN_ERROR_MESSAGE, TITAN_YAP_MESSAGE
+from project.common import (
+    TITAN_API_KEY,
+    TITAN_COMMANDS,
+    TITAN_ERROR_MESSAGE,
+    TITAN_YAP_MESSAGE,
+)
 
 
 class TitanBot(commands.Bot):
@@ -19,17 +23,28 @@ class TitanBot(commands.Bot):
         self.emotes = {}
 
     async def on_ready(self) -> None:
-        self.emotes = {emote.name: str(emote) for emote in self.emojis if "tan" in emote.name}
+        self.emotes = {
+            emote.name: str(emote) for emote in self.emojis if "tan" in emote.name
+        }
         print(f"Loaded {len(self.emotes)} emotes across {len(self.guilds)} guilds")
 
-    async def on_guild_emojis_update(self, _guild: discord.Guild, _before: list[discord.Emoji], _after: list[discord.Emoji]) -> None:
-        self.emotes = {emote.name: str(emote) for emote in self.emojis if "tan" in emote.name}
+    async def on_guild_emojis_update(
+        self,
+        _guild: discord.Guild,
+        _before: list[discord.Emoji],
+        _after: list[discord.Emoji],
+    ) -> None:
+        self.emotes = {
+            emote.name: str(emote) for emote in self.emojis if "tan" in emote.name
+        }
         print(f"Updated {len(self.emotes)} emotes across {len(self.guilds)} guilds")
 
     @override
     async def setup_hook(self) -> None:
         for command_file in TITAN_COMMANDS.glob("*.py"):
-            await self.load_extension(f"project.bots.titan.commands.{command_file.stem}")
+            await self.load_extension(
+                f"project.bots.titan.commands.{command_file.stem}"
+            )
 
     @override
     async def on_command_error(
@@ -39,7 +54,11 @@ class TitanBot(commands.Bot):
     ) -> None:
         if isinstance(exception, commands.CommandNotFound):
             return
-        await context.send(TITAN_ERROR_MESSAGE.format(error=exception, explode=self.emotes.get("explodetan", "")))
+        await context.send(
+            TITAN_ERROR_MESSAGE.format(
+                error=exception, explode=self.emotes.get("explodetan", "")
+            )
+        )
         raise exception
 
     @override

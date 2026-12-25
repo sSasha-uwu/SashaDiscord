@@ -1,7 +1,6 @@
 import secrets
 
 from discord.ext import commands
-
 from project.bots.bahamut.bot import BahamutBot
 from project.common import update_emote_log
 

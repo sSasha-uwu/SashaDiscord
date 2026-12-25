@@ -1,7 +1,6 @@
 import operator
 
 from discord.ext import commands
-
 from project.bots.titan.bot import TitanBot
 from project.common import get_emote_log
 
