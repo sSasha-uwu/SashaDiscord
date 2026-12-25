@@ -13,10 +13,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 class CommandWheelhamut(commands.Cog):
-    PIN_PATH = Path("bots/resources/wheelhamut/wheelhamut.png")
+    PIN_PATH = Path("project/bots/bahamut/resources/wheelhamut.png")
     FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-    VIDEO_SIZE = 360  # Width and height of the output video (square)
+    VIDEO_SIZE = 360
     WHEEL_RADIUS = int(VIDEO_SIZE // 2.5)
     VIDEO_FPS = 15
     SPIN_SECONDS = 5
@@ -40,16 +40,27 @@ class CommandWheelhamut(commands.Cog):
         "#6A4C93",
     )
 
-    _pin_img: Image.Image
-    _font_hires: ImageFont.FreeTypeFont | ImageFont.ImageFont
-
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
         self._process_semaphore = asyncio.Semaphore(1)
-        # Static assets loaded once at cog construction — the pin image
-        # and font never change, so there's no need to hit disk or
-        # re-parse the font file on every command call.
         self._pin_img, self._font_hires = self._load_assets_sync(self.PIN_PATH, self.PIN_SIZE, self.FONT_SIZE, self.SCALE, self.FONT_PATH)
+
+    @commands.command(name="wheelhamut", help="spin da wheel")
+    async def wheelhamut(self, ctx: commands.Context[commands.Bot]) -> None:
+        message_text = ctx.message.content.removeprefix("!wheelhamut")
+        names = [name.strip() for name in message_text.split("\n") if name.strip()] if "\n" in message_text else [name.strip() for name in message_text.split(",") if name.strip()]
+
+        loop = asyncio.get_running_loop()
+        async with self._process_semaphore:
+            output_bytes = await loop.run_in_executor(
+                None,
+                self._render_wheel,
+                names,
+                self._pin_img,
+                self._font_hires,
+            )
+
+        await ctx.send(file=discord.File(io.BytesIO(output_bytes), filename="wheelhamut_result.mp4"))
 
     @staticmethod
     def _load_assets_sync(
@@ -135,7 +146,7 @@ class CommandWheelhamut(commands.Cog):
         return 1 - (1 - t) ** 3
 
     @classmethod
-    def _render_wheel(
+    def _render_wheel(  # noqa: PLR0915
         cls,
         names: list[str],
         pin_img: Image.Image,
@@ -156,7 +167,6 @@ class CommandWheelhamut(commands.Cog):
         start_offset = 0.0
         total_rotation = extra_spins + (pin_angle - winning_centre_at_zero - start_offset) % 360
 
-        # Build the static wheel artwork once so each frame only rotates it.
         wheel_base = cls._draw_wheel(names, 0.0, size, radius, font_hires)
 
         bg_color = (30, 30, 30)
@@ -186,16 +196,13 @@ class CommandWheelhamut(commands.Cog):
             "-pix_fmt",
             "yuv420p",
             "-movflags",
-            "+faststart",
+            "frag_keyframe+empty_moov+default_base_moof",
             "-f",
             "mp4",
             "pipe:1",
         ]
         proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-        # Drain stdout/stderr on background threads *while* we write stdin
-        # progressively below — without this, ffmpeg's stdout pipe buffer
-        # can fill up and deadlock against our still-in-progress stdin writes.
         stdout_chunks: list[bytes] = []
         stderr_chunks: list[bytes] = []
 
@@ -209,30 +216,33 @@ class CommandWheelhamut(commands.Cog):
 
         frame_rgb = None
         if proc.stdin is not None:
-            for frame_idx in range(total_frames):
-                t = frame_idx / (total_frames - 1)  # 0.0 -> 1.0
-                eased = cls._ease_out_cubic(t)
-                current_rotation = eased * total_rotation
+            try:
+                for frame_idx in range(total_frames):
+                    t = frame_idx / (total_frames - 1)
+                    eased = cls._ease_out_cubic(t)
+                    current_rotation = eased * total_rotation
 
-                wheel = wheel_base.rotate(-current_rotation, resample=Image.Resampling.BICUBIC)
+                    wheel = wheel_base.rotate(-current_rotation, resample=Image.Resampling.BICUBIC)
 
-                bg = Image.new("RGBA", (size, size), (*bg_color, 255))
-                bg.paste(wheel, (0, 0), wheel)
+                    bg = Image.new("RGBA", (size, size), (*bg_color, 255))
+                    bg.paste(wheel, (0, 0), wheel)
 
-                pin_x = size // 2 - pin_size // 2
-                pin_y = int(cls.VIDEO_SIZE // 1.21)
-                bg.paste(pin_img, (pin_x, pin_y), pin_img)
+                    pin_x = size // 2 - pin_size // 2
+                    pin_y = int(cls.VIDEO_SIZE // 1.21)
+                    bg.paste(pin_img, (pin_x, pin_y), pin_img)
 
-                frame_rgb = bg.convert("RGB").tobytes()
-                proc.stdin.write(frame_rgb)
-
-            # Hold final frame for 2 seconds
-            hold_frames = cls.VIDEO_FPS * 2
-            if frame_rgb is not None:
-                for _ in range(hold_frames):
+                    frame_rgb = bg.convert("RGB").tobytes()
                     proc.stdin.write(frame_rgb)
 
-            proc.stdin.close()
+                hold_frames = cls.VIDEO_FPS * 2
+                if frame_rgb is not None:
+                    for _ in range(hold_frames):
+                        proc.stdin.write(frame_rgb)
+            except BrokenPipeError:
+                pass
+            finally:
+                proc.stdin.close()
+
             proc.wait()
             stdout_thread.join()
             stderr_thread.join()
@@ -243,27 +253,6 @@ class CommandWheelhamut(commands.Cog):
             raise RuntimeError(msg)
 
         return b"".join(stdout_chunks)
-
-    @commands.command(name="wheelhamut", help="spin da wheel")
-    async def wheelhamut(self, ctx: commands.Context[commands.Bot]) -> None:
-        message_text = ctx.message.content.removeprefix("!wheelhamut")
-        names = [name.strip() for name in message_text.split("\n") if name.strip()] if "\n" in message_text else [name.strip() for name in message_text.split(",") if name.strip()]
-
-        if len(names) < 2:  # noqa: PLR2004
-            await ctx.send("give me at least 2 names, comma- or newline-separated")
-            return
-
-        loop = asyncio.get_running_loop()
-        async with self._process_semaphore:
-            output_bytes = await loop.run_in_executor(
-                None,
-                self._render_wheel,
-                names,
-                self._pin_img,
-                self._font_hires,
-            )
-
-        await ctx.send(file=discord.File(io.BytesIO(output_bytes), filename="wheelhamut_result.mp4"))
 
 
 async def setup(bot: commands.Bot) -> None:

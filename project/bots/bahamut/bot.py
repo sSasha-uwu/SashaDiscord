@@ -15,8 +15,8 @@ class BahamutBot(commands.Bot):
     is_yapping: bool = False
     is_chinese: bool = True
     emotes: dict[str, str]
-    yap_start: float
-    yap_end: float
+    yap_start: float = 0
+    yap_end: float = 0
 
     def __init__(self) -> None:
         super().__init__(command_prefix="!", intents=discord.Intents.all())
@@ -49,16 +49,19 @@ class BahamutBot(commands.Bot):
     ) -> None:
         if isinstance(exception, commands.CommandNotFound):
             return
-        await context.send(BAHAMUT_ERROR_MESSAGE.format(error=exception, explode=self.emotes.get("explodehamut", "")))
+        exception_str = str(exception)
+        if len(str(exception)) > 1500:  # noqa: PLR2004
+            exception_str = commands.CommandError("Error message too long to display")
+        await context.send(BAHAMUT_ERROR_MESSAGE.format(error=exception_str, explode=self.emotes.get("explodehamut", "")))
         raise exception
 
     @override
     async def on_message(self, message: discord.Message) -> None:
-        if self.is_yapping:
+        if self.is_yapping and not message.author.bot:
             self.yap_start = time.perf_counter()
         await self.process_commands(message)
 
     async def on_command_completion(self, _ctx: commands.Context[Any]) -> None:
-        if self.is_yapping:
+        if self.is_yapping and self.yap_start != 0:
             self.yap_end = time.perf_counter()
             print(BAHAMUT_YAP_MESSAGE.format(time=self.yap_end - self.yap_start))
