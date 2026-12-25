@@ -8,13 +8,13 @@ class CommandRicehamut(commands.Cog):
 
     @commands.command(name="ricehamut", help="toggle how yellow bahamut is")
     async def ricehamut(self, ctx: commands.Context[commands.Bot]) -> None:
-        self.bot.is_chinese = not self.bot.is_chinese
-        if self.bot.is_chinese:
+        if not self.bot.is_chinese:
             await ctx.send("zǎoshang hǎo zhōngguó")
             await ctx.send("xiànzài wǒ yǒu BING CHILLING")
             await ctx.send("wǒ hěn xǐhuān BING CHILLING")
+            self.bot.is_chinese = True
         else:
-            await ctx.send("what the fuck is a chinese")
+            await ctx.send("chinafication overload")
 
 
 async def setup(bot: BahamutBot) -> None:
