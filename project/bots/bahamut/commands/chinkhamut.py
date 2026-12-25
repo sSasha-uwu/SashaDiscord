@@ -2,12 +2,12 @@ from discord.ext import commands
 from project.bots.bahamut.bot import BahamutBot
 
 
-class CommandChinkhamut(commands.Cog):
+class CommandRicehamut(commands.Cog):
     def __init__(self, bot: BahamutBot) -> None:
         self.bot = bot
 
-    @commands.command(name="chinkhamut", help="toggle how yellow bahamut is")
-    async def chinkhamut(self, ctx: commands.Context[commands.Bot]) -> None:
+    @commands.command(name="ricehamut", help="toggle how yellow bahamut is")
+    async def ricehamut(self, ctx: commands.Context[commands.Bot]) -> None:
         self.bot.is_chinese = not self.bot.is_chinese
         if self.bot.is_chinese:
             await ctx.send("zǎoshang hǎo zhōngguó")
@@ -18,4 +18,4 @@ class CommandChinkhamut(commands.Cog):
 
 
 async def setup(bot: BahamutBot) -> None:
-    await bot.add_cog(CommandChinkhamut(bot))
+    await bot.add_cog(CommandRicehamut(bot))
