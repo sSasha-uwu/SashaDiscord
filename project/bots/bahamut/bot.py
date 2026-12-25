@@ -13,7 +13,7 @@ from project.common import (
 
 class BahamutBot(commands.Bot):
     is_yapping: bool = False
-    is_chinese: bool = True
+    is_chinese: bool = False
     emotes: dict[str, str]
     yap_start: float = 0
     yap_end: float = 0
